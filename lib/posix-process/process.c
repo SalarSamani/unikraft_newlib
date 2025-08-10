@@ -51,7 +51,7 @@ struct posix_process *pid_process[TIDMAP_SIZE];
 /**
  * Thread-local posix_thread reference
  */
-__uk_tls struct posix_thread *pthread_self = NULL;
+__uk_tls struct posix_thread *pthread_self_var = NULL;
 
 /**
  * Helpers to find and reserve a `pid_t`
@@ -130,7 +130,7 @@ struct posix_thread *pprocess_create_pthread(struct posix_process *pprocess,
 	pthread->tid = tid;
 	pthread->thread = th;
 
-	uk_thread_uktls_var(th, pthread_self) = pthread;
+	uk_thread_uktls_var(th, pthread_self_var) = pthread;
 
 #if CONFIG_LIBPOSIX_PROCESS_SIGNAL
 	err = pprocess_signal_tdesc_alloc(pthread);
@@ -187,7 +187,7 @@ void pprocess_release_pthread(struct posix_thread *pthread)
 	pprocess_signal_tdesc_free(pthread);
 #endif /* CONFIG_LIBPOSIX_PROCESS_SIGNAL */
 
-	uk_thread_uktls_var(pthread->thread, pthread_self) = NULL;
+	uk_thread_uktls_var(pthread->thread, pthread_self_var) = NULL;
 
 	/* remove from process' thread list */
 	uk_list_del_init(&pthread->thread_list_entry);
@@ -228,13 +228,13 @@ int pprocess_create(struct uk_alloc *a,
 	struct posix_process *orig_pprocess;
 	int ret;
 
-	/* Retrieve a reference to the `pthread_self` pointer on the remote TLS:
+	/* Retrieve a reference to the `pthread_self_var` pointer on the remote TLS:
 	 * Allows us changing the pointer value.
 	 */
-	pthread = &uk_thread_uktls_var(thread, pthread_self);
+	pthread = &uk_thread_uktls_var(thread, pthread_self_var);
 
 	if (parent)
-		parent_pthread = uk_thread_uktls_var(parent, pthread_self);
+		parent_pthread = uk_thread_uktls_var(parent, pthread_self_var);
 	if (parent_pthread) {
 		 /* if we have a parent pthread,
 		  *  it must have a surrounding pprocess
@@ -490,7 +490,7 @@ static void posix_thread_fini(struct uk_thread *thread)
 	struct posix_process *pprocess;
 	struct posix_thread *pthread;
 
-	pthread = uk_thread_uktls_var(thread, pthread_self);
+	pthread = uk_thread_uktls_var(thread, pthread_self_var);
 
 	if (!pthread)
 		return; /* no posix thread was assigned */
@@ -499,7 +499,7 @@ static void posix_thread_fini(struct uk_thread *thread)
 	UK_ASSERT(pprocess);
 
 	/* Perform thread termination and relase the thread */
-	pprocess_exit_pthread(pthread_self, POSIX_THREAD_EXITED, 0);
+	pprocess_exit_pthread(pthread_self_var, POSIX_THREAD_EXITED, 0);
 
 	/* If last thread, also release the process */
 	if  (uk_list_empty(&pprocess->threads)) {
@@ -554,7 +554,7 @@ pid_t ukthread2tid(struct uk_thread *thread)
 
 	UK_ASSERT(thread);
 
-	pthread = uk_thread_uktls_var(thread, pthread_self);
+	pthread = uk_thread_uktls_var(thread, pthread_self_var);
 	if (!pthread)
 		return -ENOTSUP;
 
@@ -567,7 +567,7 @@ pid_t ukthread2pid(struct uk_thread *thread)
 
 	UK_ASSERT(thread);
 
-	pthread = uk_thread_uktls_var(thread, pthread_self);
+	pthread = uk_thread_uktls_var(thread, pthread_self_var);
 	if (!pthread)
 		return -ENOTSUP;
 
@@ -578,35 +578,35 @@ pid_t ukthread2pid(struct uk_thread *thread)
 
 pid_t uk_sys_getpid(void)
 {
-	if (!pthread_self)
+	if (!pthread_self_var)
 		return -ENOTSUP;
 
-	UK_ASSERT(pthread_self->process);
-	return pthread_self->process->pid;
+	UK_ASSERT(pthread_self_var->process);
+	return pthread_self_var->process->pid;
 }
 
 pid_t uk_sys_gettid(void)
 {
-	if (!pthread_self)
+	if (!pthread_self_var)
 		return -ENOTSUP;
 
-	return pthread_self->tid;
+	return pthread_self_var->tid;
 }
 
 /* PID of parent process  */
 pid_t uk_sys_getppid(void)
 {
-	if (!pthread_self)
+	if (!pthread_self_var)
 		return -ENOTSUP;
 
-	UK_ASSERT(pthread_self->process);
+	UK_ASSERT(pthread_self_var->process);
 
-	if (!pthread_self->process->parent) {
+	if (!pthread_self_var->process->parent) {
 		 /* no parent, return 0 */
 		return 0;
 	}
 
-	return pthread_self->process->parent->pid;
+	return pthread_self_var->process->parent->pid;
 }
 
 /* Store child PID at given location for parent */

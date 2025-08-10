@@ -85,7 +85,7 @@ struct posix_thread {
 
 extern struct posix_process *pid_process[TIDMAP_SIZE];
 
-extern __uk_tls struct posix_thread *pthread_self;
+extern __uk_tls struct posix_thread *pthread_self_var;
 
 #define uk_pprocess_foreach(_p)						\
 	for (int _j = 1, _i = 0; _i != ARRAY_SIZE(pid_process);		\
@@ -102,7 +102,7 @@ extern __uk_tls struct posix_thread *pthread_self;
 				    &(_proc)->children, child_list_entry)
 
 #define uk_pthread_current()						\
-	uk_thread_uktls_var(uk_thread_current(), pthread_self)
+	uk_thread_uktls_var(uk_thread_current(), pthread_self_var)
 
 #define uk_pprocess_current()						\
 	uk_pthread_current()->process
